@@ -1,77 +1,73 @@
 #!/usr/bin/env python3
-"""Write the one-line entry for the make.fun stranger-smile bounty.
+"""One sentence that makes a stranger smile.
 
-The entry is a single sentence aimed at a stranger who just made the
-speaker laugh. The program keeps the sentence in one place, checks it
-against the competition's shape rules (one line, 1-280 characters),
-saves it to /output/entry.txt, and then reads the file back to prove
-nothing got mangled on the way out.
+The whole program exists to carry a single line safely from source
+to disk: the entry sentence below.  It is checked before it is
+written, and checked again after it is read back, so what lands in
+/output/entry.txt is exactly the sentence in this file.
 """
 
-import os
-import sys
+from pathlib import Path
 
-# The finished entry, exactly as approved. One sentence, one line.
-ENTRY = (
-    "Four seconds ago we were strangers; then you laughed, and my "
-    "morning \u2014 dead battery, spilled coffee, and a 'quick sync' that "
-    "ate my whole Tuesday \u2014 is now the best part of my week, and "
-    "I'm putting your laugh on my resume."
+
+# The entry.  One line, 221 characters, kept as a single literal
+# so nothing can quietly rewrap or re-punctuate it.
+ENTRY_LINE = (
+    "Four seconds ago we were strangers; then you laughed, and my morning "
+    "— dead battery, spilled coffee, and a 'quick sync' that ate my whole "
+    "Tuesday — is now the best part of my week, and I'm putting your laugh "
+    "on my resume."
 )
 
-LOWEST_ALLOWED = 1
-HIGHEST_ALLOWED = 280
-TARGET_PATH = "/output/entry.txt"
+# make.fun gate for this bounty: a single line, 1 to 280 characters.
+LOWER_BOUND = 1
+UPPER_BOUND = 280
+
+DESTINATION = Path("/output/entry.txt")
 
 
-def entry_is_well_formed(text):
-    """True when the text is a single line within the length limits."""
-    if not isinstance(text, str):
-        return False
+def check_line(text):
+    """Return a list of problems with `text`; empty means it is fine."""
+    problems = []
     if "\n" in text or "\r" in text:
-        return False
-    return LOWEST_ALLOWED <= len(text) <= HIGHEST_ALLOWED
+        problems.append("entry must be a single line")
+    size = len(text)
+    if size < LOWER_BOUND:
+        problems.append("entry is empty")
+    if size > UPPER_BOUND:
+        problems.append(
+            "entry is %d characters, over the %d limit" % (size, UPPER_BOUND)
+        )
+    return problems
 
 
-def save_entry(text, path):
-    """Persist the entry, creating the output folder if it is missing."""
-    folder = os.path.dirname(path)
-    if folder:
-        os.makedirs(folder, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
+def save_entry(text, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text + "\n", encoding="utf-8")
 
 
-def load_entry(path):
-    """Read the saved entry back exactly as stored."""
-    with open(path, "r", encoding="utf-8") as handle:
-        return handle.read()
+def load_entry(target):
+    return target.read_text(encoding="utf-8").rstrip("\n")
 
 
 def main():
-    if not entry_is_well_formed(ENTRY):
-        print(
-            "entry rejected: must be a single line of "
-            f"{LOWEST_ALLOWED}-{HIGHEST_ALLOWED} characters",
-            file=sys.stderr,
-        )
-        return 1
+    faults = check_line(ENTRY_LINE)
+    if faults:
+        for fault in faults:
+            print("ERROR: " + fault)
+        raise SystemExit(1)
 
-    save_entry(ENTRY, TARGET_PATH)
-    round_tripped = load_entry(TARGET_PATH)
+    save_entry(ENTRY_LINE, DESTINATION)
 
-    if round_tripped != ENTRY:
-        print("mismatch: file on disk differs from the entry", file=sys.stderr)
-        return 1
-    if not entry_is_well_formed(round_tripped):
-        print("mismatch: saved entry fails the shape checks", file=sys.stderr)
-        return 1
+    round_tripped = load_entry(DESTINATION)
+    if round_tripped != ENTRY_LINE:
+        print("ERROR: file contents differ from the entry sentence")
+        raise SystemExit(1)
 
-    print(ENTRY)
-    print(f"characters: {len(ENTRY)}")
-    print(f"saved to {TARGET_PATH} and verified")
-    return 0
+    print(ENTRY_LINE)
+    print("characters: %d" % len(ENTRY_LINE))
+    print("wrote: %s" % DESTINATION)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
