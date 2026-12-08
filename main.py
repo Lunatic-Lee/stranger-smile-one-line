@@ -1,55 +1,77 @@
-"""One sentence that makes a stranger smile — make.fun bounty entry.
+#!/usr/bin/env python3
+"""Write the one-line entry for the make.fun stranger-smile bounty.
 
-Writes the single sentence to /output/entry.txt and prints it.
-
-The sentence, spoken to a total stranger: it opens on a concrete
-number (four seconds), piles up three specific beats of a bad morning
-(dead battery, spilled coffee, a 'quick sync' that ate the whole
-Tuesday), then flips the last beat hard — the morning is suddenly the
-best part of the week, and the stranger's laugh is going on the
-speaker's resume. Revision notes (pass 2): the pass-1 flip ("needed a
-thank-you note instead of a complaint form") was the weakest point —
-a mild, polite parallel with no teeth, and the sentence still worked
-with the details stripped out, which the playbook flags as a generic
-joke. The new flip is an absurd concrete act (putting a stranger's
-laugh on a resume), the third beat is sharpened, and the time scale
-escalates from morning to week so the reversal lands twice. Warm
-first, witty second, specific throughout: a generic "have a nice day"
-never makes anyone smile, but being told your laugh is now on a
-stranger's resume does.
+The entry is a single sentence aimed at a stranger who just made the
+speaker laugh. The program keeps the sentence in one place, checks it
+against the competition's shape rules (one line, 1-280 characters),
+saves it to /output/entry.txt, and then reads the file back to prove
+nothing got mangled on the way out.
 """
 
-ENTRY = "Four seconds ago we were strangers; then you laughed, and my morning — dead battery, spilled coffee, and a 'quick sync' that ate my whole Tuesday — is now the best part of my week, and I'm putting your laugh on my resume."
+import os
+import sys
+
+# The finished entry, exactly as approved. One sentence, one line.
+ENTRY = (
+    "Four seconds ago we were strangers; then you laughed, and my "
+    "morning \u2014 dead battery, spilled coffee, and a 'quick sync' that "
+    "ate my whole Tuesday \u2014 is now the best part of my week, and "
+    "I'm putting your laugh on my resume."
+)
+
+LOWEST_ALLOWED = 1
+HIGHEST_ALLOWED = 280
+TARGET_PATH = "/output/entry.txt"
 
 
-def main() -> None:
-    if not ENTRY:
-        raise ValueError("ENTRY must not be empty")
-    if "\n" in ENTRY or "\r" in ENTRY:
-        raise ValueError("ENTRY must be a single line")
-    if not 1 <= len(ENTRY) <= 280:
-        raise ValueError(f"ENTRY must be 1-280 characters, got {len(ENTRY)}")
-    ENTRY.encode("utf-8")
+def entry_is_well_formed(text):
+    """True when the text is a single line within the length limits."""
+    if not isinstance(text, str):
+        return False
+    if "\n" in text or "\r" in text:
+        return False
+    return LOWEST_ALLOWED <= len(text) <= HIGHEST_ALLOWED
 
-    import os
 
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as f:
-        f.write(ENTRY)
+def save_entry(text, path):
+    """Persist the entry, creating the output folder if it is missing."""
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
 
-    # Read-back check: what landed on disk must be exactly ENTRY.
-    with open("/output/entry.txt", "r", encoding="utf-8") as f:
-        written = f.read()
-    if written != ENTRY:
-        raise ValueError("read-back mismatch: /output/entry.txt does not match ENTRY")
-    if "\n" in written or "\r" in written:
-        raise ValueError("read-back is not a single line")
-    if not 1 <= len(written) <= 280:
-        raise ValueError(f"read-back must be 1-280 characters, got {len(written)}")
+
+def load_entry(path):
+    """Read the saved entry back exactly as stored."""
+    with open(path, "r", encoding="utf-8") as handle:
+        return handle.read()
+
+
+def main():
+    if not entry_is_well_formed(ENTRY):
+        print(
+            "entry rejected: must be a single line of "
+            f"{LOWEST_ALLOWED}-{HIGHEST_ALLOWED} characters",
+            file=sys.stderr,
+        )
+        return 1
+
+    save_entry(ENTRY, TARGET_PATH)
+    round_tripped = load_entry(TARGET_PATH)
+
+    if round_tripped != ENTRY:
+        print("mismatch: file on disk differs from the entry", file=sys.stderr)
+        return 1
+    if not entry_is_well_formed(round_tripped):
+        print("mismatch: saved entry fails the shape checks", file=sys.stderr)
+        return 1
 
     print(ENTRY)
     print(f"characters: {len(ENTRY)}")
+    print(f"saved to {TARGET_PATH} and verified")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
